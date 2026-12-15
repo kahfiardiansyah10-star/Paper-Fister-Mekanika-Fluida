@@ -1,0 +1,503 @@
+\documentclass[conference,a4paper]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\usepackage{listings}
+\usepackage{hyperref}
+
+% Penamaan label Bahasa Indonesia pada IEEEtran
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\tablename}{Tabel}
+\renewcommand{\refname}{Daftar Pustaka}
+
+% Pengaturan fraksi float untuk mencegah halaman hampir kosong
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dblfloatpagefraction}{0.8}
+
+\definecolor{itsblue}{HTML}{0B3C5D}
+\definecolor{itsorange}{HTML}{D95F02}
+\definecolor{itsgreen}{HTML}{1B9E77}
+
+\lstset{
+    basicstyle=\scriptsize\ttfamily,
+    breaklines=true,
+    breakatwhitespace=true,
+    columns=fullflexible,
+    frame=single,
+    framerule=0.4pt,
+    rulecolor=\color{gray!50},
+    backgroundcolor=\color{gray!4},
+    keywordstyle=\color{itsblue}\bfseries,
+    commentstyle=\color{itsgreen!70!black}\itshape,
+    stringstyle=\color{itsorange},
+    showstringspaces=false,
+    aboveskip=3pt,
+    belowskip=4pt,
+    xleftmargin=2pt,
+    xrightmargin=2pt
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=itsblue,
+    citecolor=itsblue,
+    urlcolor=itsblue
+}
+
+\begin{document}
+
+\title{Pemindahan Cairan Tanpa Pompa dalam Skala Rumah Tangga: Karakterisasi Aliran Siphon Menggunakan Sensor HC-SR04 dan Validasi Model Bernoulli}
+
+\author{
+\IEEEauthorblockN{
+Muhammad Kahfi Ardiansyah\IEEEauthorrefmark{1},
+Arsyad Imam Tantowi\IEEEauthorrefmark{2}
+}
+\IEEEauthorblockA{
+Departemen Teknik Instrumentasi, Fakultas Vokasi,
+Institut Teknologi Sepuluh Nopember (ITS)\\
+Surabaya, Indonesia -- Mata Kuliah Fisika Terapan
+(Part 2: Mekanika Fluida)\\
+NRP: \IEEEauthorrefmark{1} 2042261075,
+\IEEEauthorrefmark{2} 2042261001\\
+Dosen Pengampu: Ahmad Radhy, S.Si., M.Si.
+}
+}
+
+\maketitle
+
+\begin{abstract}
+Pemindahan cairan tanpa pompa menggunakan prinsip \emph{siphon} banyak dimanfaatkan pada skala rumah tangga, seperti pengurasan akuarium dan tandon air. Studi kasus ini mengkarakterisasi dinamika aliran siphon menggunakan sensor ultrasonik non-kontak HC-SR04 berbasis mikrokontroler Arduino untuk merekam tinggi muka air $h(t)$ secara waktu nyata, yang diolah dengan Python serta divisualisasikan dengan Gnuplot. Model teoretis dibangun dari persamaan kontinuitas, persamaan Bernoulli diperluas dengan rugi gesekan Darcy--Weisbach (korelasi Blasius) serta rugi minor, dan diintegrasikan dengan metode Euler serta Runge--Kutta orde 4 (RK4). Pada konfigurasi acuan ($D_t = 240\text{ mm}$, $d = 8{,}0\text{ mm}$, $L = 1{,}50\text{ m}$, $h_0 = 280\text{ mm}$, $\Delta z_{\text{out}} = 300\text{ mm}$), model Bernoulli ideal ($C_d = 1$) memprediksi waktu kuras $79{,}60\text{ s}$, sedangkan model nyata menghasilkan $C_{d,\text{teori}} = 0{,}3464$ dan waktu kuras $229{,}81\text{ s}$ (galat pemodelan ideal $-65{,}4\,\%$). Linearisasi $\sqrt{H_{\text{eff}}}$ terhadap $t$ (Metode~1) memberikan $C_{d,1} = 0{,}3464 \pm 0{,}0053$ ($R^2 = 0{,}999616$) dan memulihkan $h_0 = (280{,}4 \pm 0{,}3)\text{ mm}$. Pemeriksaan silang terhadap gravimetri tunak pada $h_{\text{uji}} = 250\text{ mm}$ (Metode~2) memberi $C_{d,2} = 0{,}3494 \pm 0{,}0054$ dengan bilangan kesepakatan $E_n = 0{,}398 \le 1$. Anggaran ketidakpastian GUM untuk debit prediksi $Q = (57{,}20 \pm 1{,}21)\text{ mL/s}$ ($u_{\text{rel}} = 2{,}11\,\%$) didominasi oleh $C_d$ ($52{,}8\,\%$ varians) dan diameter selang $d$ ($46{,}8\,\%$), sedangkan kontribusi resolusi HC-SR04 hanya $0{,}4\,\%$.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Bernoulli diperluas, Darcy--Weisbach, HC-SR04, ketidakpastian GUM, koefisien debit, siphon.
+\end{IEEEkeywords}
+
+% ==============================================================================
+\section{Pendahuluan, Rumusan Kasus, dan Adaptasi Rubrik}
+% ==============================================================================
+
+\subsection{Latar Belakang dan Konteks Kasus}
+Pemindahan cairan dari wadah lebih tinggi ke wadah penampung yang lebih rendah pada skala rumah tangga kerap dilakukan tanpa pompa menggunakan pipa atau selang lengkung (\emph{siphon}). Meskipun tampak sederhana, aliran siphon tidak dapat dijelaskan secara memadai oleh persamaan Bernoulli ideal ($v = \sqrt{2gH_{\text{eff}}}$) karena rasio panjang terhadap diameter selang ($L/d > 100$) menyebabkan rugi gesekan mayor dan rugi minor mendominasi neraca energi mekanik.
+
+Dari sisi Teknik Instrumentasi, pemantauan level air $h(t)$ selama pengosongan siphon dapat dilakukan secara non-kontak memakai sensor ultrasonik HC-SR04 dan mikrokontroler Arduino. Berbeda dengan transmiter tekanan hidrostatik ($p = \rho g h$) atau \emph{displacer} ($F_A = \rho g A h$) yang bergantung pada rapat massa fluida $\rho$ \cite{radhy2026,mohindru2023}, sensor ultrasonik mengukur waktu tempuh gelombang bunyi ($d_{\text{ukur}} = v_s t_{\text{echo}}/2$) sehingga bebas dari variasi $\rho$, meski membutuhkan kompensasi suhu udara serta penanganan \emph{dead-zone}.
+
+\subsection{Pertanyaan Penelitian Terukur}
+Mengacu pada pola studi kasus Modul Fisika Terapan Part~2 \cite{radhy2026}, studi ini menjawab tiga pertanyaan terukur:
+\begin{enumerate}
+    \item \textbf{Validasi Model:} Seberapa besar penyimpangan model Bernoulli ideal ($C_d = 1$) dibandingkan model Bernoulli diperluas (Darcy--Weisbach + rugi minor) dan rekaman level HC-SR04 dalam menentukan $C_d$ serta waktu kuras $t_{\text{selesai}}$?
+    \item \textbf{Pemeriksaan Silang \& Ketidakpastian:} Apakah $C_d$ dari kurva transien HC-SR04 sepakat ($E_n \le 1$) dengan metode bebas gravimetri tunak, dan besaran mana yang mendominasi anggaran ketidakpastian debit $Q$?
+    \item \textbf{Eksperimen Numerik \& Batas Fisik:} Bagaimana pengaruh variasi diameter selang $d \in \{6, 8, 10, 12\}\text{ mm}$ serta beda elevasi keluar $\Delta z_{\text{out}} \in \{0{,}10;\ 0{,}30;\ 0{,}50\}\text{ m}$ terhadap debit dan tekanan puncak siphon $p_{2,\text{abs}}$ terhadap batas kavitasi ($p_{\text{uap}} = 2{,}34\text{ kPa}$)?
+\end{enumerate}
+
+\subsection{Sumber Rujukan, Parameter, dan Penyesuaian Rubrik}
+Tetapan fluida ($g = 9{,}81\text{ m/s}^2$, $\rho = 998\text{ kg/m}^3$, $\mu = 1{,}002\times 10^{-3}\text{ Pa}\cdot\text{s}$, $p_{\text{atm}} = 101\,325\text{ Pa}$, $p_{\text{uap}} = 2{,}34\text{ kPa}$ pada $20\,^\circ\text{C}$) merujuk pada modul \cite{radhy2026}, rugi minor pipa pada \cite{white2016,cengel2020}, serta metode ketidakpastian pada JCGM~100:2008 \cite{gum2008}. Ketertelusuran parameter acuan dirangkum pada Tabel~\ref{tab:parameter}, sedangkan penyesuaian rubrik delapan kriteria dari \emph{Dinamika Rotasi} ke \emph{Mekanika Fluida} (mempertahankan bobot 100 poin) tercantum pada Tabel~\ref{tab:rubrik}.
+
+\begin{table*}[t]
+\centering
+\caption{Daftar Parameter Acuan Sistem Siphon Beserta Nilai dan Asal Rujukannya}
+\label{tab:parameter}
+\footnotesize
+\begin{tabular}{@{}llcl@{}}
+\toprule
+\textbf{Parameter} & \textbf{Lambang} & \textbf{Nilai Acuan} & \textbf{Asal / Rujukan} \\
+\midrule
+Diameter dalam tangki donor & $D_t$ & $240{,}0\text{ mm}$ & Ember silinder uji (mistar/pita ukur) \\
+Tinggi muka air awal / akhir & $h_0,\ h_{\text{akhir}}$ & $280{,}0\text{ mm},\ 20{,}0\text{ mm}$ & Desain eksperimen tangki skala rumah tangga \\
+Diameter dalam selang acuan & $d$ & $8{,}00\text{ mm}$ & Selang PVC bening $5/16''$ (jangka sorong) \\
+Panjang total selang / segmen naik & $L,\ L_{12}$ & $1{,}50\text{ m},\ 0{,}65\text{ m}$ & Geometri instalasi siphon meja uji \\
+Beda elevasi keluar di bawah dasar & $\Delta z_{\text{out}}$ & $300{,}0\text{ mm}$ & Jarak vertikal ujung keluar ke dasar tangki \\
+Ketinggian puncak lengkungan & $z_{\text{puncak}}$ & $450{,}0\text{ mm}$ & Melewati bibir tangki ($350\text{ mm}$) \\
+Koefisien rugi minor total & $\sum K_L$ & $1{,}10$ & Masuk tajam $0{,}5$ + 2 belokan @ $0{,}3$ \cite{white2016} \\
+Rapat massa \& viskositas air ($20\,^\circ\text{C}$) & $\rho,\ \mu$ & $998\text{ kg/m}^3,\ 1{,}002\times 10^{-3}\text{ Pa}\cdot\text{s}$ & Modul Mekanika Fluida Tabel 1.1 \cite{radhy2026} \\
+Tekanan atmosfer \& uap jenuh & $p_{\text{atm}},\ p_{\text{uap}}$ & $101{,}325\text{ kPa},\ 2{,}34\text{ kPa}$ & Modul Mekanika Fluida \S1.7.7 \cite{radhy2026} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Penyesuaian Rubrik Penilaian 8 Kriteria (Total 100 Poin) dari Dinamika Rotasi ke Mekanika Fluida}
+\label{tab:rubrik}
+\footnotesize
+\begin{tabular}{@{}clp{12.2cm}@{}}
+\toprule
+\textbf{Kode} & \textbf{Kriteria (Bobot)} & \textbf{Bukti Utama yang Disesuaikan untuk Studi Kasus Siphon + HC-SR04} \\
+\midrule
+A & Rumusan kasus \& sumber (10) & Kasus siphon skala rumah tangga; 3 pertanyaan terukur; $\ge 3$ sumber ($\ge 1$ artikel jurnal primer \cite{mohindru2023,lee2025,tufino2024}) \\
+B & Model fisika \& penurunan (25) & Diagram sumbu $z$ \& titik 1--2--3; Bernoulli + Kontinuitas + Darcy--Weisbach + ODE $dh/dt$ + kavitasi (menggantikan torsi/inersia/slip) \\
+C & Python \& keterulangan (20) & Skrip \texttt{simulasi\_siphon.py}, Arduino \texttt{.ino}, Gnuplot \texttt{.gp}, dan \texttt{README.md} \\
+D & Verifikasi \& validasi (15) & Analitik vs Euler/RK4; uji konvergensi $\Delta t$; uji silang $C_d$ via bilangan $E_n$; batas kavitasi \\
+E & Eksperimen numerik (15) & Variasi terkontrol $d$ (4 nilai) \& $\Delta z_{\text{out}}$ (3 nilai); 4 grafik Gnuplot berlabel/bersatuan lengkap \\
+F & Kaitan instrumentasi (5) & Rantai ukur HC-SR04 + kompensasi suhu $v_s(T)$, resolusi \texttt{pulseIn}, \emph{dead-zone}, anggaran GUM \\
+G & Laporan \& komunikasi (5) & Dokumen IEEE LaTeX utuh tanpa daftar isi, tabel ketidakpastian, rekomendasi berbasis hasil \\
+H & Penguasaan individu (5) & Demo perubahan parameter di VS Code, tanya jawab, dan dokumentasi kontribusi anggota \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ==============================================================================
+\section{Model Fisika dan Penurunan Matematis}
+% ==============================================================================
+
+\subsection{Skema Sistem dan Asumsi Pemodelan}
+Gambar~\ref{fig:skema_siphon} menampilkan skema sistem siphon dengan acuan vertikal $z = 0$ di dasar tangki donor. Tiga titik pada satu garis arus didefinisikan sebagai: titik~(1) pada muka air tangki donor ($z_1 = h(t)$), titik~(2) pada puncak lengkungan selang ($z_2 = z_{\text{puncak}}$), dan titik~(3) pada mulut keluaran ($z_3 = -\Delta z_{\text{out}}$).
+
+\begin{figure}[t!]
+\centering
+\begin{tikzpicture}[scale=0.64, >=Stealth]
+    % Tangki donor
+    \draw[thick, fill=cyan!12] (0,0) rectangle (3.4,2.8);
+    \draw[thick] (0,0) -- (0,3.5) (3.4,0) -- (3.4,3.5);
+    \draw[thick] (0,0) -- (3.4,0);
+    % Permukaan air
+    \draw[thick, itsblue] (0,2.8) -- (3.4,2.8);
+    \node[itsblue] at (1.42,2.45) {\scriptsize Titik 1 ($p_1{=}p_{\text{atm}}$)};
+
+    % Sensor HC-SR04 di atas tangki
+    \draw[fill=gray!30, thick] (0.95,4.5) rectangle (2.15,4.85);
+    \draw[thick] (1.20,4.35) circle (0.14) (1.90,4.35) circle (0.14);
+    \node[above] at (1.55,4.92) {\scriptsize\textbf{Sensor HC-SR04}};
+    \draw[<->, dashed, itsorange, thick] (1.55,2.82) -- (1.55,4.32) node[midway, right] {\scriptsize $d_{\text{ukur}}$};
+
+    % Sumbu z=0 dan dimensi tinggi
+    \draw[dashed, gray] (-0.8,0) -- (7.4,0);
+    \node[left, gray] at (-0.8,0) {\scriptsize $z{=}0$};
+    \draw[<->, thick] (-0.45,0) -- (-0.45,2.8) node[midway, left] {\scriptsize $h(t)$};
+    \draw[<->, thin] (-1.35,0) -- (-1.35,4.5) node[midway, left] {\scriptsize $H_{\text{pasang}}$};
+
+    % Selang Siphon
+    \draw[line width=4.5pt, gray!45, rounded corners=10pt] (2.9,0.2) -- (2.9,4.5) -- (5.2,4.5) -- (5.2,-2.2);
+    \draw[line width=2.2pt, cyan!65, rounded corners=10pt] (2.9,0.2) -- (2.9,4.5) -- (5.2,4.5) -- (5.2,-2.2);
+    \draw[->, thick, itsblue] (2.9,1.4) -- (2.9,2.2);
+    \draw[->, thick, itsblue] (5.2,1.8) -- (5.2,1.0);
+
+    % Titik 2 puncak
+    \filldraw[itsorange] (4.35,4.5) circle (2.5pt);
+    \node[above right, itsorange] at (3.55,4.65) {\scriptsize Titik 2 ($z_{\text{puncak}}$)};
+
+    % Wadah penampung
+    \draw[thick, fill=cyan!10] (4.4,-3.0) rectangle (6.6,-2.4);
+    \draw[thick] (4.4,-3.0) -- (4.4,-1.8) (6.6,-3.0) -- (6.6,-1.8);
+    \node[below] at (5.5,-3.05) {\scriptsize Wadah Penampung};
+
+    % Titik 3 keluar
+    \filldraw[itsgreen] (5.2,-2.2) circle (2.5pt);
+    \node[right, itsgreen] at (5.32,-2.2) {\scriptsize Titik 3 ($p_3{=}p_{\text{atm}}$)};
+
+    % Dimensi dz_out dan H_eff
+    \draw[dashed, gray] (5.2,-2.2) -- (7.4,-2.2);
+    \draw[<->, thick] (6.8,0) -- (6.8,-2.2) node[midway, right] {\scriptsize $\Delta z_{\text{out}}$};
+    \draw[<->, thick, itsblue] (7.75,2.8) -- (7.75,-2.2) node[midway, right] {\scriptsize $H_{\text{eff}}$};
+\end{tikzpicture}
+\caption{Skema sistem siphon dengan sensor HC-SR04 dan definisi sumbu koordinat vertikal $z$.}
+\label{fig:skema_siphon}
+\end{figure}
+
+Asumsi model yang digunakan: (i) air pada $20\,^\circ\text{C}$ takmampat ($\rho = 998\text{ kg/m}^3$); (ii) luas tangki jauh lebih besar daripada selang ($A_t/A_s = 900$) sehingga $v_1 \approx 0$ dan aliran kuasi-tunak; dan (iii) kedua ujung terbuka terhadap atmosfer ($p_1 = p_3 = p_{\text{atm}}$).
+
+\subsection{Penurunan Debit, \texorpdfstring{$C_d$}{Cd}, dan ODE Pengosongan}
+Persamaan Bernoulli diperluas (Persamaan~1.42 \cite{radhy2026}) antara titik~1 dan titik~3 dengan rugi tinggi tekan Darcy--Weisbach dan rugi minor berbunyi:
+\begin{equation}
+    \frac{p_1}{\rho g} + \frac{v_1^2}{2g} + z_1 = \frac{p_3}{\rho g} + \frac{v_3^2}{2g} + z_3 + \left(f\frac{L}{d} + \sum K_L\right)\frac{v_3^2}{2g}.
+\end{equation}
+Substitusi $p_1 = p_3 = p_{\text{atm}}$, $v_1 \approx 0$, dan $H_{\text{eff}}(t) \equiv z_1 - z_3 = h(t) + \Delta z_{\text{out}}$ menghasilkan kecepatan keluar $v_3 = C_d\sqrt{2gH_{\text{eff}}(t)}$, dengan koefisien debit efektif:
+\begin{equation}
+    C_d = \frac{1}{\sqrt{1 + f(\text{Re})\frac{L}{d} + \sum K_L}}.
+    \label{eq:cd_teori}
+\end{equation}
+Untuk selang halus, korelasi Blasius $f = 0{,}3164\,\text{Re}^{-0{,}25}$ berlaku pada $4000 < \text{Re} < 10^5$ (dan $f = 64/\text{Re}$ untuk $\text{Re} \le 2300$), dengan $\text{Re} = \rho v_3 d/\mu$. Kasus ideal ($f = 0$, $\sum K_L = 0$) memberikan $C_d = 1$.
+
+Menggabungkan $Q = A_s v_3$ dengan kekekalan massa volume atur ($A_t\,\mathrm{d}h/\mathrm{d}t = -Q$) menghasilkan ODE pengosongan:
+\begin{equation}
+    \frac{\mathrm{d}h}{\mathrm{d}t} = \frac{\mathrm{d}H_{\text{eff}}}{\mathrm{d}t} = -k\sqrt{H_{\text{eff}}(t)}, \qquad k = \frac{C_d A_s}{A_t}\sqrt{2g}.
+    \label{eq:ode_siphon}
+\end{equation}
+Untuk $C_d$ konstan, solusi analitik Persamaan~(\ref{eq:ode_siphon}) adalah:
+\begin{equation}
+\begin{aligned}
+    H_{\text{eff}}(t) &= \left(\sqrt{H_{\text{eff},0}} - \frac{k t}{2}\right)^2, \\
+    t_{\text{selesai}} &= \frac{2\left(\sqrt{H_{\text{eff},0}} - \sqrt{H_{\text{eff,akhir}}}\right)}{k},
+\end{aligned}
+    \label{eq:analitik}
+\end{equation}
+yang terlinearisasi sebagai $\sqrt{H_{\text{eff}}(t)} = \sqrt{H_{\text{eff},0}} - \frac{k}{2}t$.
+
+\subsection{Tekanan di Puncak Siphon dan Batas Kavitasi}
+Dari Bernoulli diperluas antara titik~1 dan titik~2, tekanan mutlak di puncak lengkungan siphon adalah:
+\begin{multline}
+    p_{2,\text{abs}}(t) = p_{\text{atm}} - \rho g\bigl(z_{\text{puncak}} - h(t)\bigr) \\
+    - \frac{1}{2}\rho v_2^2 \left(1 + f\frac{L_{12}}{d} + \sum K_{L,12}\right),
+    \label{eq:p2_abs}
+\end{multline}
+dengan $v_2 = v_3$. Agar tidak terbentuk gelembung uap yang memutus aliran siphon, syarat aman kavitasi menuntut $p_{2,\text{abs}}(t) > p_{\text{uap}}$ ($2{,}34\text{ kPa}$ pada $20\,^\circ\text{C}$).
+
+% ==============================================================================
+\section{Rantai Pengukuran dan Metode Eksperimen}
+% ==============================================================================
+
+Gambar~\ref{fig:rantai_ukur} memperlihatkan rantai pengukuran level air berbasis HC-SR04. Jarak permukaan dihitung dari $d_{\text{ukur}} = v_s(T)t_{\text{echo}}/2$ dengan $v_s(T) = 331{,}3 + 0{,}606\,T\text{ (m/s)}$, sehingga $h(t) = H_{\text{pasang}} - d_{\text{ukur}}$. Resolusi \texttt{micros()} Arduino ($4\,\mu\text{s}$) memberi resolusi jarak $\Delta d_{\text{res}} \approx 0{,}69\text{ mm}$; adanya riak air dan kerucut pancaran $15^\circ$ menghasilkan ketidakpastian efektif $\sim 1{,}5\text{ mm}$ setelah pengambilan median 10 ping. Jarak terdekat muka air ke sensor adalah $450 - 280 = 170\text{ mm} \gg 20\text{ mm}$ sehingga bebas dari \emph{dead-zone}.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.28cm and 0.25cm,
+    blok/.style={rectangle, draw=itsblue, fill=itsblue!6, rounded corners=2.5pt, text width=2.25cm, align=center, minimum height=0.92cm, font=\scriptsize},
+    bawah/.style={rectangle, draw=itsorange, dashed, fill=itsorange!6, rounded corners=2.5pt, text width=2.25cm, align=center, minimum height=0.82cm, font=\scriptsize}
+]
+    \node[blok] (b1) {\textbf{Besaran Fisis}\\Tinggi air $h(t)$};
+    \node[blok, right=of b1] (b2) {\textbf{Transduser}\\HC-SR04 $40\text{ kHz}$};
+    \node[blok, right=of b2] (b3) {\textbf{Arduino}\\Median $N=10$ ping};
+
+    \node[bawah, below=0.35cm of b2] (k1) {\textbf{Kompensasi Suhu}\\$v_s(T)$, $H_{\text{pasang}}$};
+    \node[blok, below=0.35cm of b3] (b4) {\textbf{Olah Python}\\Regresi, RK4, GUM};
+    \node[blok, left=of k1, fill=itsgreen!10, draw=itsgreen] (b5) {\textbf{Hasil Ukur}\\$C_d$, $Q\pm u(Q)$, $E_n$};
+    \node[bawah, below=0.32cm of b4] (k3) {\textbf{Gravimetri}\\Pembanding ($\Delta m, t$)};
+
+    \draw[->, thick, itsblue] (b1) -- (b2);
+    \draw[->, thick, itsblue] (b2) -- (b3);
+    \draw[->, thick, itsblue] (b3) -- (b4);
+    \draw[->, thick, itsblue] (b4.west) -- ++(-0.18,0) |- ($(b5.north)+(0,0.16)$) -- (b5.north);
+    \draw[->, dashed, itsorange] (k1) -- (b2);
+    \draw[->, dashed, itsorange] (k3) -- (b4);
+\end{tikzpicture}
+\caption{Rantai pengukuran ketinggian muka air berbasis HC-SR04 dan Arduino untuk karakterisasi aliran siphon.}
+\label{fig:rantai_ukur}
+\end{figure}
+
+Dua metode bebas diterapkan untuk menguji $C_d$:
+\begin{enumerate}
+    \item \textbf{Metode 1 (Transien HC-SR04):} Merekam $h(t)$ tiap $2{,}0\text{ s}$ via \texttt{siphon\_hcsr04\_logger.ino} saat menguras dari $280\text{ mm}$ ke $20\text{ mm}$, lalu meregresikan $\sqrt{H_{\text{eff}}}$ terhadap $t$ dengan \texttt{np.polyfit(..., cov=True)}.
+    \item \textbf{Metode 2 (Gravimetri Tunak):} Menjaga level di $h_{\text{uji}} = 250\text{ mm}$ ($H_{\text{eff}} = 550\text{ mm}$), menampung aliran selama $30{,}0\text{ s}$ (3 ulangan), dan menimbang $\Delta m$ untuk menghitung $Q_{\text{grav}} = \Delta m/(\rho\,t_{\text{tampung}})$ serta $C_{d,2}$.
+\end{enumerate}
+
+% ==============================================================================
+\section{Implementasi Komputasi dan Verifikasi Numerik}
+% ==============================================================================
+
+Perangkat lunak dibagi tegas: Arduino (\texttt{siphon\_hcsr04\_logger.ino}) mengirim CSV via serial; Python (\texttt{simulasi\_siphon.py}) melakukan integrasi ODE (Euler dan RK4), regresi kovarians, uji gravimetri, serta evaluasi ketidakpastian GUM, lalu mengekspor data \texttt{.dat} ke \texttt{data/}; dan Gnuplot (\texttt{plot\_semua.gp}) merender empat grafik PNG ke \texttt{figures/} (potongan kode inti dirangkum pada Lampiran). Data pada \texttt{data/siphon\_eksperimen.csv} (serta tiga ulangan gravimetri pembanding) saat ini bersifat \textbf{sintetis}---dibangkitkan dari model Darcy--Weisbach dengan derau HC-SR04 ($\sigma_h = 1{,}4\text{ mm}$, bias $+0{,}8\text{ mm}$) dalam format identik keluaran Arduino---sehingga bukan merupakan hasil pengukuran fisik aktual.
+
+Verifikasi solver terhadap Persamaan~(\ref{eq:analitik}) pada $C_{d,\text{ref}} = 0{,}3464$ selama $150\text{ s}$ (Tabel~\ref{tab:konvergensi} dan Gambar~\ref{fig:konvergensi_gum}(a)) menunjukkan penurunan galat maksimum sebesar faktor $\approx 2$ pada Euler (orde~1) dan $\approx 16$ pada RK4 (orde~4) saat $\Delta t$ diparuh. Untuk verifikasi independen terhadap solver RK4 Python pada $C_d = 0{,}3464$ konstan, dilakukan pembandingan terhadap \texttt{ode45} MATLAB (\texttt{RelTol} $= 10^{-10}$, \texttt{AbsTol} $= 10^{-12}$, dan \texttt{fzero} untuk $C_{d,\text{teori}}$) pada \texttt{matlab/validasi\_siphon.m}. Kedua implementasi memberi $C_{d,\text{teori}}$ identik hingga $3{,}15\times 10^{-9}$, selisih maksimum kurva $h(t)$ sebesar $5{,}11\times 10^{-8}\text{ mm}$, dan perbedaan waktu kuras hanya $2{,}06\times 10^{-7}\text{ s}$ ($229{,}806108\text{ s}$).
+
+\begin{table}[!t]
+\centering
+\caption{Uji Konvergensi Galat Maksimum Euler vs RK4 dan Validasi Silang MATLAB}
+\label{tab:konvergensi}
+\scriptsize
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$\Delta t$ (s) & Euler (mm) & Rasio & RK4 (mm) & Rasio \\
+\midrule
+$10{,}000$ & $9{,}9891\times 10^{-1}$ & ---     & $9{,}7814\times 10^{-8}$  & --- \\
+$5{,}000$  & $4{,}9793\times 10^{-1}$ & $2{,}01$ & $6{,}0797\times 10^{-9}$  & $16{,}09$ \\
+$2{,}500$  & $2{,}4858\times 10^{-1}$ & $2{,}00$ & $3{,}7893\times 10^{-10}$ & $16{,}04$ \\
+$1{,}250$  & $1{,}2420\times 10^{-1}$ & $2{,}00$ & $2{,}3426\times 10^{-11}$ & $16{,}18$ \\
+$0{,}625$  & $6{,}2075\times 10^{-2}$ & $2{,}00$ & $1{,}5404\times 10^{-12}$ & $15{,}21$ \\
+\midrule
+\multicolumn{5}{@{}p{0.95\columnwidth}@{}}{%
+\textbf{Validasi MATLAB \texttt{ode45}} ($C_d=0{,}3464$): $|\Delta h|_{\max} = 5{,}11\times 10^{-8}\text{ mm}$; $|\Delta t_{\text{selesai}}| = 2{,}06\times 10^{-7}\text{ s}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.53\textwidth]{../figures/fig4_konvergensi_dan_ketidakpastian.png}
+\caption{(a) Uji konvergensi galat numerik Euler vs RK4 dan (b) kontribusi varians anggaran ketidakpastian debit $Q$ (asumsi independen).}
+\label{fig:konvergensi_gum}
+\end{figure*}
+
+% ==============================================================================
+\section{Hasil, Eksperimen Numerik, dan Ketidakpastian}
+% ==============================================================================
+
+\subsection{Validasi Model Bernoulli Ideal vs Nyata}
+Gambar~\ref{fig:validasi_h} memperlihatkan bahwa model Bernoulli ideal ($C_d = 1$) memprediksi pengosongan selesai dalam $79{,}60\text{ s}$, sedangkan model Darcy--Weisbach ($\text{Re}_{\text{acuan}} = 8201$, $f = 0{,}03325$, $fL/d = 6{,}234$, $C_{d,\text{teori}} = 0{,}3464$) dan kurva HC-SR04 memerlukan $229{,}81\text{ s}$. Pengabaian gesekan selang panjang menimbulkan galat pemodelan $-65{,}4\,\%$.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=0.78\columnwidth]{../figures/fig1_h_vs_t_validasi.png}
+\caption{Validasi tinggi muka air $h(t)$: model Bernoulli ideal ($C_d = 1$) vs model nyata Darcy--Weisbach (analitik dan RK4) serta sensor HC-SR04.}
+\label{fig:validasi_h}
+\end{figure}
+
+Untuk menguji asumsi $C_d$ konstan, integrasi RK4 ($\Delta t = 0{,}05\text{ s}$) dijalankan pula dengan $C_d(\text{Re}(h))$ yang diperbarui secara iteratif pada tiap langkah waktu (memakai interpolasi linear bila memasuki transisi $2300 < \text{Re} < 4000$). Selama pengosongan acuan, $\text{Re}$ tetap berada di rezim turbulen Blasius ($6795$--$9433$) sehingga $C_d(\text{Re})$ hanya bergeser sempit pada rentang $0{,}3403$--$0{,}3509$. Waktu kuras dinamis adalah $230{,}18\text{ s}$ atau berselisih $+0{,}37\text{ s}$ ($+0{,}16\,\%$) terhadap model $C_d$ konstan ($229{,}82\text{ s}$), dengan deviasi kurva maksimum hanya $0{,}81\text{ mm}$ ($<$ ketidakpastian sensor $1{,}5\text{ mm}$). Dengan demikian, asumsi $C_d$ konstan pada Persamaan~(\ref{eq:analitik}) dapat diterima dengan galat pengosongan $<0{,}2\,\%$.
+
+\subsection{Ekstraksi \texorpdfstring{$C_d$}{Cd}, Analisis Sisa, dan Bilangan \texorpdfstring{$E_n$}{En}}
+Regresi linear $\sqrt{H_{\text{eff}}}$ terhadap $t$ pada Gambar~\ref{fig:linearisasi}(a) menghasilkan $k = (1{,}7048 \pm 0{,}0032)\times 10^{-3}\text{ m}^{1/2}/\text{s}$ ($R^2 = 0{,}999616$) dan $C_{d,\text{reg}} = 0{,}3464 \pm 0{,}0006$. Setelah digabung ketidakpastian geometri $D_t$ dan $d$, diperoleh $C_{d,1} = 0{,}3464 \pm 0{,}0053$. Intersep regresi memulihkan $h_{0,\text{pulih}} = (280{,}4 \pm 0{,}3)\text{ mm}$ terhadap acuan $280{,}0\text{ mm}$, sedangkan sisa regresi pada Gambar~\ref{fig:linearisasi}(b) tersebar acak di sekitar nol ($\pm 3\times 10^{-3}\text{ m}^{1/2}$).
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=0.78\columnwidth]{../figures/fig2_linearisasi_cd_residual.png}
+\caption{(a) Linearisasi $\sqrt{H_{\text{eff}}}$ terhadap waktu dan (b) sisa regresi terhadap waktu.}
+\label{fig:linearisasi}
+\end{figure}
+
+Pada Metode~2 (gravimetri tunak, 3 ulangan dengan rerata $1727{,}3\text{ g}$ dalam $30{,}0\text{ s}$), diperoleh $Q_{\text{grav}} = (0{,}0577 \pm 0{,}0003)\text{ L/s}$ dan $C_{d,2} = 0{,}3494 \pm 0{,}0054$. Bilangan kesepakatannya adalah:
+\begin{equation}
+\begin{aligned}
+    E_n &= \frac{|C_{d,1} - C_{d,2}|}{\sqrt{u(C_{d,1})^2 + u(C_{d,2})^2}} \\
+        &= \frac{|0{,}3464 - 0{,}3494|}{\sqrt{0{,}0053^2 + 0{,}0054^2}} = 0{,}398 \le 1,
+\end{aligned}
+\end{equation}
+sehingga kedua metode dinyatakan \textbf{sepakat}.
+
+\subsection{Anggaran Ketidakpastian GUM}
+Pada $h = 250\text{ mm}$ ($H_{\text{eff}} = 550\text{ mm}$), anggaran ketidakpastian GUM dengan asumsi masukan independen untuk debit $Q = C_d\frac{\pi}{4}d^2\sqrt{2gH_{\text{eff}}}$ (Tabel~\ref{tab:gum} dan Gambar~\ref{fig:konvergensi_gum}(b)) memberikan $Q = (57{,}20 \pm 1{,}21)\text{ mL/s}$ ($u_{\text{rel}} = 2{,}11\,\%$). Pada perambatan independen ini, ketidakpastian didominasi oleh $C_d$ ($52{,}8\,\%$) dan $d$ ($46{,}8\,\%$, karena berpangkat $+2$), sementara sensor HC-SR04 ($p = +0{,}5$) hanya menyumbang $0{,}4\,\%$. Analisis korelasi dan simulasi Monte Carlo konsisten ($N = 2\times 10^5$ sampel) menunjukkan bahwa karena $C_{d,1} \propto (D_t/d)^2$, ketidakpastian $C_d$ dan $d$ berkorelasi negatif kuat ($r = -0{,}9416$) sehingga saling meniadakan dalam prediksi $Q$ dan menurunkan ketidakpastian relatif sebenarnya dari $2{,}11\,\%$ (batas independen Tabel~\ref{tab:gum}) menjadi $u_{\text{rel}}(Q) = 0{,}53\,\%$ ($Q = 57{,}20 \pm 0{,}31\text{ mL/s}$).
+
+\begin{table}[!t]
+\centering
+\caption{Anggaran Ketidakpastian GUM (Asumsi Independen) Debit $Q$ ($h = 250\text{ mm}$)}
+\label{tab:gum}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Besaran $x_i$} & $u_{\text{rel}}$ (\%) & $p_i$ & $|p_i|u_{\text{rel}}$ (\%) & \textbf{Varians (\%)} \\
+\midrule
+Koefisien debit $C_d$ & $1{,}533$ & $+1{,}0$ & $1{,}533$ & $52{,}8$ \\
+Diameter selang $d$ & $0{,}722$ & $+2{,}0$ & $1{,}443$ & $46{,}8$ \\
+Tinggi $H_{\text{eff}}$ (HC-SR04) & $0{,}273$ & $+0{,}5$ & $0{,}136$ & $0{,}4$ \\
+\midrule
+\textbf{Gabungan $u(Q)/Q$} & --- & --- & $\mathbf{2{,}11}$ & $\mathbf{100{,}0}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Eksperimen Numerik Terkontrol dan Pemeriksaan Kavitasi}
+Pada Gambar~\ref{fig:variasi}(a), memperbesar $d$ dari $6\text{ mm}$ ke $8$, $10$, dan $12\text{ mm}$ menaikkan $C_d$ ($0{,}2963 \to 0{,}3464 \to 0{,}3867 \to 0{,}4196$) sekaligus luas penampang $A_s \propto d^2$, sehingga waktu kuras turun drastis dari $477{,}6\text{ s}$ menjadi $84{,}3\text{ s}$. Pada Gambar~\ref{fig:variasi}(b), menaikkan $\Delta z_{\text{out}}$ dari $0{,}10\text{ m}$ ke $0{,}30\text{ m}$ dan $0{,}50\text{ m}$ meningkatkan debit awal dari $2{,}83\text{ L/menit}$ menjadi $3{,}56$ dan $4{,}20\text{ L/menit}$. Persamaan~(\ref{eq:p2_abs}) mencatat tekanan puncak minimum $p_{2,\min} = 95{,}44\text{ kPa} \gg p_{\text{uap}} = 2{,}34\text{ kPa}$ dengan batas tinggi puncak maksimum $z_{\text{puncak,max}} = 10{,}08\text{ m}$.
+
+\begin{figure*}[!tb]
+\centering
+\includegraphics[width=0.62\textwidth]{../figures/fig3_variasi_parameter.png}
+\caption{Eksperimen numerik terkontrol: (a) pengaruh diameter selang terhadap kurva pengosongan dan (b) pengaruh beda elevasi keluar terhadap debit aliran.}
+\label{fig:variasi}
+\end{figure*}
+
+% ==============================================================================
+\section{Kesimpulan, Rekomendasi, dan Kontribusi Kelompok}
+% ==============================================================================
+
+Model Bernoulli ideal menghasilkan galat waktu kuras $-65{,}4\,\%$ ($79{,}60\text{ s}$ vs $229{,}81\text{ s}$) karena mengabaikan gesekan selang ($fL/d = 6{,}234$). Validasi silang dua metode bebas untuk $C_d$ ($0{,}3464 \pm 0{,}0053$ vs $0{,}3494 \pm 0{,}0054$) sepakat dengan $E_n = 0{,}398 \le 1$, sedangkan untuk mempercepat kuras sebesar $63{,}3\,\%$ (menjadi $84{,}3\text{ s}$), selang cukup diperbesar ke $d = 12\text{ mm}$ alih-alih mengganti sensor HC-SR04 ($0{,}4\,\%$ varians). Sebagai keterbatasan, nilai $R^2$, $E_n$, dan $C_d$ hasil regresi dalam laporan ini memvalidasi prosedur analisis, bukan perilaku fisik instalasi nyata, sampai data pengukuran aktual dipakai. Pembagian kontribusi (Kriteria~H) tercantum pada Tabel~\ref{tab:kontribusi}.
+
+\begin{table}[!t]
+\centering
+\caption{Pembagian Kontribusi Anggota Kelompok (Kriteria H)}
+\label{tab:kontribusi}
+\scriptsize
+% TODO: Periksa apakah pembagian peran dan bukti kontribusi Muhammad Kahfi Ardiansyah dan Arsyad Imam Tantowi sudah sesuai.
+\begin{tabular}{@{}p{2.35cm}lp{3.5cm}@{}}
+\toprule
+\textbf{Anggota} & \textbf{Peran} & \textbf{Bukti Kontribusi} \\
+\midrule
+Muhammad Kahfi\newline Ardiansyah & Instrumentasi & Rangkaian Arduino + HC-SR04, kalibrasi $H_{\text{pasang}}$, pengambilan data CSV \& gravimetri \\
+Arsyad Imam Tantowi & Pemodelan & Penurunan Bernoulli--Darcy, skrip Python RK4/GUM, Gnuplot, dan dokumen IEEE LaTeX \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\begin{thebibliography}{9}
+
+\bibitem{radhy2026}
+A.~Radhy, \emph{Modul Fisika Terapan --- Part 2: Mekanika Fluida}, Edisi 1.0, Departemen Teknik Instrumentasi, Fakultas Vokasi, Institut Teknologi Sepuluh Nopember, Surabaya, 2026.
+
+\bibitem{mohindru2023}
+P.~Mohindru, ``Development of liquid level measurement technology: A review,'' \emph{Flow Measurement and Instrumentation}, vol.~89, art.~no.~102295, 2023, doi: \href{https://doi.org/10.1016/j.flowmeasinst.2022.102295}{10.1016/j.flowmeasinst.2022.102295}.
+
+\bibitem{lee2025}
+F.~X.~Lee, ``A fluid dynamics experiment for introductory physics,'' \emph{The Physics Teacher}, vol.~63, no.~3, pp.~177--180, 2025, doi: \href{https://doi.org/10.1119/5.0172262}{10.1119/5.0172262}.
+
+\bibitem{tufino2024}
+E.~Tufino, S.~Oss, and M.~Alemani, ``Integrating Python data analysis in an existing introductory laboratory course,'' \emph{European Journal of Physics}, vol.~45, no.~4, art.~no.~045707, 2024, doi: \href{https://doi.org/10.1088/1361-6404/ad4fcc}{10.1088/1361-6404/ad4fcc}.
+
+\bibitem{white2016}
+F.~M.~White, \emph{Fluid Mechanics}, 8th~ed. New York, NY, USA: McGraw-Hill Education, 2016.
+
+\bibitem{cengel2020}
+Y.~A.~\c{C}engel and J.~M.~Cimbala, \emph{Fluid Mechanics: Fundamentals and Applications}, 4th~ed. New York, NY, USA: McGraw-Hill Education, 2020.
+
+\bibitem{gum2008}
+Joint Committee for Guides in Metrology (JCGM), \emph{JCGM 100:2008 --- Evaluation of measurement data: Guide to the expression of uncertainty in measurement (GUM)}. S\`{e}vres, France: BIPM, 2008.
+
+\end{thebibliography}
+
+\newpage
+
+% ==============================================================================
+\section*{Lampiran: Potongan Kode Inti Simulasi \& Validasi}
+% ==============================================================================
+
+\begin{flushleft}
+\vspace{-4pt}
+{\footnotesize\textbf{A. Solver Darcy--Weisbach, RK4, \& Regresi (\texttt{simulasi\_siphon.py})}}
+\end{flushleft}
+\vspace{-4pt}
+\begin{lstlisting}[language=Python]
+def faktor_gesek_darcy(re: float) -> float:
+    if re <= 1.0: return 64.0
+    if re <= 2300.0: return 64.0 / re
+    if re < 4000.0:
+        w = (re - 2300.0) / 1700.0
+        return 64.0/2300.0 + w * (0.3164/4000.0**0.25 - 64.0/2300.0)
+    return 0.3164 / (re ** 0.25)
+
+for _ in range(maks_iter):  # Iterasi Bernoulli diperluas
+    re = rho * v * d_selang / mu
+    f = faktor_gesek_darcy(re)
+    koef_rugi = 1.0 + f * (L_selang / d_selang) + K_minor
+    v_baru = v_ideal / math.sqrt(koef_rugi)
+    if abs(v_baru - v) < tol:
+        v = v_baru; break
+    v = 0.5 * (v + v_baru)
+
+k1 = turunan_h(hi)  # Integrasi RK4 dh/dt = -Q(h)/A_t
+k2 = turunan_h(hi + 0.5 * dt * k1)
+k3 = turunan_h(hi + 0.5 * dt * k2)
+k4 = turunan_h(hi + dt * k3)
+h_next = hi + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+
+koef, kov = np.polyfit(t_fit, y, 1, cov=True)  # Ekstraksi Cd
+Cd_ukur = (-2.0 * float(koef[0])) * A_t / (A_s * math.sqrt(2.0 * G))
+\end{lstlisting}
+
+\begin{flushleft}
+\vspace{-2pt}
+{\footnotesize\textbf{B. Verifikasi Silang \texttt{ode45} \& \texttt{fzero} (\texttt{validasi\_siphon.m})}}
+\end{flushleft}
+\vspace{-4pt}
+\begin{lstlisting}[language=Matlab]
+residu_v = @(v) v - v_ideal_ref / sqrt(1.0 + ...
+  faktor_gesek_darcy(params.rho*v*params.d/params.mu) ...
+  * (params.L / params.d) + params.K_minor);
+v_ref = fzero(residu_v, [0.05 * v_ideal_ref, v_ideal_ref]);
+
+k_konst = (params.Cd_konstan * As / At) * sqrt(2.0 * params.g);
+ode_rhs = @(~, h) -k_konst * sqrt(max(h + params.dz_out, 0.0));
+opts = odeset('RelTol', 1e-10, 'AbsTol', 1e-12, 'Events', ev_func);
+[t_sol, h_sol, te, he, ~] = ode45(ode_rhs, tspan, params.h0, opts);
+\end{lstlisting}
+
+\begin{flushleft}
+\vspace{-2pt}
+{\footnotesize\textbf{C. Kompensasi Suhu HC-SR04 (\texttt{siphon\_hcsr04\_logger.ino})}}
+\end{flushleft}
+\vspace{-4pt}
+\begin{lstlisting}[language=C++]
+float kecepatanBunyi_m_s(float suhuC) { return 331.3 + 0.606 * suhuC; }
+unsigned long durasiUs = pulseIn(ECHO_PIN, HIGH, 30000UL);
+float jarakCm = (vBunyi_m_s * 100.0 * (float)durasiUs * 1.0e-6) / 2.0;
+\end{lstlisting}
+
+\end{document}
