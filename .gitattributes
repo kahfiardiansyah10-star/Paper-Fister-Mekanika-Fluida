@@ -1,6 +1,5 @@
-# Pastikan GitHub Linguist mendeteksi semua bahasa pemrograman proyek secara akurat
-*.py linguist-language=Python linguist-detectable=true
-*.tex linguist-language=TeX linguist-detectable=true
-*.gp linguist-language=Gnuplot linguist-detectable=true
-*.m linguist-language=MATLAB linguist-detectable=true
-*.ino linguist-detectable=true
+*.py linguist-language=Python linguist-detectable=true linguist-vendored=false
+*.tex linguist-language=TeX linguist-detectable=true linguist-vendored=false
+*.gp linguist-language=Gnuplot linguist-detectable=true linguist-vendored=false
+*.m linguist-language=MATLAB linguist-detectable=true linguist-vendored=false
+*.ino linguist-language=C++ linguist-detectable=true linguist-vendored=false
