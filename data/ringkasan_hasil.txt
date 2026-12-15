@@ -1,0 +1,71 @@
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[PERINGATAN: DATA SINTETIS]
+Berkas CSV dan data ulangan gravimetri saat ini bersifat SINTETIS
+(derau HC-SR04 sigma_h = 1,4 mm, bias +0,8 mm). Angka R^2, Cd, dan En
+memvalidasi jalur analisis, BUKAN perilaku instalasi fisik nyata.
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+==========================================================================
+RINGKASAN SIMULASI & PENGOLAHAN DATA SIPHON (FISIKA TERAPAN - FLUIDA)
+==========================================================================
+Sumber data CSV          : C:\Users\Kahfi\.gemini\antigravity\scratch\proyek_siphon_fluida\data\siphon_eksperimen.csv
+Status data              : SINTETIS (data uji simulasi + derau HC-SR04, BUKAN pengukuran aktual)
+Diameter tangki D_t      : 240.0 mm (A_t = 0.045239 m^2)
+Diameter selang d        : 8.00 mm (A_s = 5.026548e-05 m^2)
+Panjang selang L         : 1.50 m (L/d = 187.5)
+Head awal h0 & dz_out    : h0 = 280.0 mm, dz_out = 300.0 mm (H_eff0 = 580.0 mm)
+--------------------------------------------------------------------------
+1. MODEL TEORETIS (DARCY-WEISBACH + MINOR LOSSES)
+   Re acuan              : 8201 (turbulen)
+   Faktor gesek Blasius f: 0.03325  (f*L/d = 6.234, K_minor = 1.10)
+   Cd teoretis acuan    : 0.3464
+   Waktu kuras teoretis  : 229.81 s (3.83 menit)
+   Waktu kuras Bernoulli Ideal (Cd=1): 79.60 s (galat pemodelan -65.4%)
+--------------------------------------------------------------------------
+2. METODE 1 — EKSPERIMEN TRANSIEN HC-SR04 (LINEARISASI sqrt(H_eff) vs t)
+   Kemiringan m          : -8.524164e-04 +- 1.58e-06 m^(1/2)/s
+   k = -2m               : 1.704833e-03 +- 3.17e-06 m^(1/2)/s
+   Cd (regresi saja)     : 0.3464 +- 0.0006
+   Cd (gabungan GUM)     : 0.3464 +- 0.0053
+   Koefisien determinasi : R^2 = 0.999616
+   Pemulihan h0 intersep : (280.4 +- 0.3) mm (acuan: 280.0 mm)
+--------------------------------------------------------------------------
+3. METODE 2 — PEMBANDING BEBAS GRAVIMETRI TUNAK (h_uji = 250 mm, t = 30,0 s)
+   Massa tertampung (3x) : [1719.8, 1735.4, 1726.8] g (rerata 1727.3 g)
+   Debit gravimetri Q    : (0.0577 +- 0.0003) L/s (3.462 L/menit)
+   Cd gravimetri         : 0.3494 +- 0.0054
+   Bilangan kesepakatan  : En = 0.398 (SEPAKAT (En <= 1))
+--------------------------------------------------------------------------
+4. ANGGARAN KETIDAKPASTIAN GUM UNTUK DEBIT PREDIKSI Q (pada h = 250 mm)
+   Q = (57.197 +- 1.207) mL/s  (u_rel = 2.11%)
+     - Koefisien debit Cd    : u_rel=1.533%, p=+1.0, |p|u_rel=1.533%, varians=52.8%
+     - Diameter selang d     : u_rel=0.722%, p=+2.0, |p|u_rel=1.443%, varians=46.8%
+     - Tinggi efektif H_eff  : u_rel=0.273%, p=+0.5, |p|u_rel=0.136%, varians=0.4%
+   Uji korelasi (Cd, d) dengan Monte Carlo (N = 200,000):
+     - Korelasi r(Cd, d) : -0.9416, u(Cd)_MC = 0.0053
+     - u_rel(Q) independen GUM (Tabel IV)   : 2.11%
+     - u_rel(Q) terkorelasi analitik        : 0.53%
+     - u_rel(Q) Monte Carlo konsisten       : 0.53% (Q = 57.199 +- 0.305 mL/s)
+--------------------------------------------------------------------------
+5. UJI ASUMSI Cd KONSTAN vs Cd(Re(h)) DINAMIS (RK4 dt = 0,05 s)
+   t_selesai (Cd konstan=0.3464) : 229.817 s
+   t_selesai (Cd(Re) dinamis)      : 230.184 s
+   Selisih t_selesai               : +0.366 s (+0.159%)
+   Beda maksimum kurva |dh|_max    : 0.811 mm
+   Rentang Re selama pengosongan   : 6795 s.d. 9433 (masuk transisi 2300-4000: TIDAK)
+   Rentang Cd(Re) sesaat           : 0.3403 s.d. 0.3509
+--------------------------------------------------------------------------
+6. VERIFIKASI KONVERGENSI NUMERIK (Euler vs RK4 terhadap Analitik)
+   dt = 10.000 s -> galat max Euler = 9.9891e-01 mm | RK4 = 9.7814e-08 mm
+   dt = 5.000 s -> galat max Euler = 4.9793e-01 mm | RK4 = 6.0797e-09 mm
+   dt = 2.500 s -> galat max Euler = 2.4858e-01 mm | RK4 = 3.7893e-10 mm
+   dt = 1.250 s -> galat max Euler = 1.2420e-01 mm | RK4 = 2.3426e-11 mm
+   dt = 0.625 s -> galat max Euler = 6.2075e-02 mm | RK4 = 1.5404e-12 mm
+--------------------------------------------------------------------------
+7. EKSPERIMEN NUMERIK VARIASI PARAMETER & BATAS KAVITASI
+   d = 6 mm  -> Cd_ref = 0.2963, t_kuras = 477.6 s
+   d = 8 mm  -> Cd_ref = 0.3464, t_kuras = 229.8 s
+   d = 10 mm -> Cd_ref = 0.3867, t_kuras = 131.8 s
+   d = 12 mm -> Cd_ref = 0.4196, t_kuras = 84.3 s
+   Tekanan puncak min (baseline) : 95.44 kPa (abs) >> p_uap = 2.34 kPa [AMAN]
+   Tinggi puncak maksimum (t=0)  : z_puncak,max = 10.08 m
+==========================================================================
